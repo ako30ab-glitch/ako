@@ -58,3 +58,5 @@ jobs:
             ${{ env.PROJECT_DIR }}/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+
+# Trigger Android build on workflow update.
