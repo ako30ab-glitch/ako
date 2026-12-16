@@ -58,17 +58,24 @@ jobs:
           import pathlib, sys
           p = pathlib.Path(sys.argv[1])
           s = p.read_text()
-          old_import = "import com.lody.virtual.client.core.VirtualCore\\n"
-          new_import = old_import + "import com.lody.virtual.client.ipc.VActivityManager\\n"
           old_call = "core.killAppByPkg(packageName, userId)"
           new_call = "VActivityManager.get().killAppByPkg(packageName, userId)"
+          import_line = "import com.lody.virtual.client.ipc.VActivityManager"
           if new_call not in s:
               if old_call not in s:
                   raise SystemExit("Expected killAppByPkg call not found; refusing unsafe patch")
-              if new_import.strip() not in s:
-                  if old_import not in s:
-                      raise SystemExit("VirtualCore import not found; refusing unsafe patch")
-                  s = s.replace(old_import, new_import, 1)
+              if import_line not in s.splitlines():
+                  lines = s.splitlines()
+                  virtual_core = "import com.lody.virtual.client.core.VirtualCore"
+                  if virtual_core in lines:
+                      lines.insert(lines.index(virtual_core) + 1, import_line)
+                  else:
+                      package_line = next((i for i, line in enumerate(lines) if line.startswith("package ")), None)
+                      if package_line is None:
+                          raise SystemExit("Kotlin package declaration not found")
+                      lines.insert(package_line + 1, "")
+                      lines.insert(package_line + 2, import_line)
+                  s = "\n".join(lines) + "\n"
               s = s.replace(old_call, new_call, 1)
               p.write_text(s)
           print("Applied GuestPackageInstaller process-stop fix.")
