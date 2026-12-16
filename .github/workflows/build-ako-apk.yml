@@ -47,6 +47,32 @@ jobs:
           PROJECT_DIR="$(dirname "$WRAPPER")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           chmod +x "$WRAPPER"
+          # Fix the guest-process stop call: killAppByPkg belongs to VActivityManager,
+          # not VirtualCore. Fail loudly if the expected source has changed.
+          INSTALLER="$(find "$PROJECT_DIR/app/src/main/java" -name GuestPackageInstaller.kt -print -quit)"
+          if [ -z "$INSTALLER" ]; then
+            echo "::error::GuestPackageInstaller.kt was not found."
+            exit 1
+          fi
+          python3 - "$INSTALLER" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          old_import = "import com.lody.virtual.client.core.VirtualCore\\n"
+          new_import = old_import + "import com.lody.virtual.client.ipc.VActivityManager\\n"
+          old_call = "core.killAppByPkg(packageName, userId)"
+          new_call = "VActivityManager.get().killAppByPkg(packageName, userId)"
+          if new_call not in s:
+              if old_call not in s:
+                  raise SystemExit("Expected killAppByPkg call not found; refusing unsafe patch")
+              if new_import.strip() not in s:
+                  if old_import not in s:
+                      raise SystemExit("VirtualCore import not found; refusing unsafe patch")
+                  s = s.replace(old_import, new_import, 1)
+              s = s.replace(old_call, new_call, 1)
+              p.write_text(s)
+          print("Applied GuestPackageInstaller process-stop fix.")
+          PY
 
       - name: Build debug APK
         working-directory: ${{ env.PROJECT_DIR }}
