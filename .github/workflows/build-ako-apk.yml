@@ -98,6 +98,53 @@ jobs:
               print("Split-APK metadata compatibility fix already present.")
           else:
               raise SystemExit("Could not locate APK metadata parsing block; refusing unsafe patch")
+
+          # Use PackageManager's installed-package metadata for host APKs. Parsing
+          # each split APK independently can return null on Android, rejecting PUBG.
+          host_old = """                val paths = listOf(info.sourceDir) + (info.splitSourceDirs?.toList() ?: emptyList())
+                          if (paths.isEmpty()) return@withTempRoot err(ErrorCode.NOT_INSTALLED_ON_HOST, "No APK files found for $packageName")
+                          installParts(temp, paths.map(::File), emptyList(), packageName)"""
+          host_new = """                val paths = listOf(info.sourceDir) + (info.splitSourceDirs?.toList() ?: emptyList())
+                if (paths.isEmpty()) return@withTempRoot err(ErrorCode.NOT_INSTALLED_ON_HOST, "No APK files found for $packageName")
+                @Suppress("DEPRECATION")
+                val hostPackage = if (Build.VERSION.SDK_INT >= 33) {
+                    pm.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(PackageManager.GET_META_DATA.toLong()))
+                } else {
+                    pm.getPackageInfo(packageName, PackageManager.GET_META_DATA)
+                }
+                val hostAppInfo = hostPackage.applicationInfo ?: info
+                val hostLabel = runCatching { hostAppInfo.loadLabel(pm)?.toString() }
+                    .getOrNull()?.takeIf { it.isNotBlank() } ?: packageName
+                val versionCode = if (Build.VERSION.SDK_INT >= 28) hostPackage.longVersionCode else hostPackage.versionCode.toLong()
+                val splitNames = hostPackage.splitNames?.toList() ?: emptyList()
+                val verifiedParts = paths.mapIndexed { index, path ->
+                    val splitName = if (index == 0) null else
+                        splitNames.getOrNull(index - 1) ?: File(path).nameWithoutExtension.removePrefix("split_")
+                    ApkPart(File(path), packageName, splitName, versionCode, hostLabel)
+                }
+                installParts(temp, paths.map(::File), emptyList(), packageName, verifiedParts)"""
+          if host_old in s:
+              s = s.replace(host_old, host_new, 1)
+          elif "installParts(temp, paths.map(::File), emptyList(), packageName, verifiedParts)" in s:
+              print("Host split metadata fix already present.")
+          else:
+              raise SystemExit("Could not locate host APK path block; refusing unsafe patch")
+
+          parts_old = """        expectedPackage: String?,
+              ): HzResult<GuestInstallReport> {
+                  val parts = apkFiles.mapNotNull(::readApkPart)"""
+          parts_new = """        expectedPackage: String?,
+                  preParsedParts: List<ApkPart>? = null,
+              ): HzResult<GuestInstallReport> {
+                  val parts = preParsedParts ?: apkFiles.mapNotNull(::readApkPart)"""
+          if parts_old in s:
+              s = s.replace(parts_old, parts_new, 1)
+          elif "val parts = preParsedParts ?: apkFiles.mapNotNull(::readApkPart)" in s:
+              print("Pre-parsed host APK metadata support already present.")
+          else:
+              raise SystemExit("Could not locate installParts metadata block; refusing unsafe patch")
+          p.write_text(s)
+          print("Applied host-installed split APK metadata fix.")
           PY
 
       - name: Inspect game add and launch implementation
