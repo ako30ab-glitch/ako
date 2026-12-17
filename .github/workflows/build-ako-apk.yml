@@ -102,8 +102,8 @@ jobs:
           # Use PackageManager's installed-package metadata for host APKs. Parsing
           # each split APK independently can return null on Android, rejecting PUBG.
           host_old = """                val paths = listOf(info.sourceDir) + (info.splitSourceDirs?.toList() ?: emptyList())
-                          if (paths.isEmpty()) return@withTempRoot err(ErrorCode.NOT_INSTALLED_ON_HOST, "No APK files found for $packageName")
-                          installParts(temp, paths.map(::File), emptyList(), packageName)"""
+                if (paths.isEmpty()) return@withTempRoot err(ErrorCode.NOT_INSTALLED_ON_HOST, "No APK files found for $packageName")
+                installParts(temp, paths.map(::File), emptyList(), packageName)"""
           host_new = """                val paths = listOf(info.sourceDir) + (info.splitSourceDirs?.toList() ?: emptyList())
                 if (paths.isEmpty()) return@withTempRoot err(ErrorCode.NOT_INSTALLED_ON_HOST, "No APK files found for $packageName")
                 @Suppress("DEPRECATION")
@@ -134,9 +134,9 @@ jobs:
               ): HzResult<GuestInstallReport> {
                   val parts = apkFiles.mapNotNull(::readApkPart)"""
           parts_new = """        expectedPackage: String?,
-                  preParsedParts: List<ApkPart>? = null,
-              ): HzResult<GuestInstallReport> {
-                  val parts = preParsedParts ?: apkFiles.mapNotNull(::readApkPart)"""
+              preParsedParts: List<ApkPart>? = null,
+          ): HzResult<GuestInstallReport> {
+              val parts = preParsedParts ?: apkFiles.mapNotNull(::readApkPart)"""
           if parts_old in s:
               s = s.replace(parts_old, parts_new, 1)
           elif "val parts = preParsedParts ?: apkFiles.mapNotNull(::readApkPart)" in s:
