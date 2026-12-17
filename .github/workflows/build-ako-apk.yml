@@ -49,7 +49,7 @@ jobs:
           chmod +x "$WRAPPER"
           # Fix the guest-process stop call: killAppByPkg belongs to VActivityManager,
           # not VirtualCore. Fail loudly if the expected source has changed.
-          INSTALLER="$(find "$PROJECT_DIR/app/src/main/java" -name GuestPackageInstaller.kt -print -quit)"
+          INSTALLER="$(find "$PROJECT_DIR" -type f -name GuestPackageInstaller.kt -print -quit)"
           if [ -z "$INSTALLER" ]; then
             echo "::error::GuestPackageInstaller.kt was not found."
             exit 1
