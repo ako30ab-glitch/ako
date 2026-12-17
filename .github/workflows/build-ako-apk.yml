@@ -81,6 +81,16 @@ jobs:
           print("Applied GuestPackageInstaller process-stop fix.")
           PY
 
+      - name: Inspect game add and launch implementation
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          for f in app/src/main/java/space/hezwin/virtual/ui/HomeScreen.kt app/src/main/java/space/hezwin/virtual/ui/HomeViewModel.kt app/src/main/java/space/hezwin/virtual/platform/GuestPackageInstaller.kt app/src/main/java/space/hezwin/virtual/platform/AndroidHost.kt app/src/main/java/space/hezwin/virtual/data/VirtualAppRepository.kt app/src/main/java/space/hezwin/virtual/core/Models.kt; do
+            if [ -f "$f" ]; then
+              echo "===== SOURCE: $f ====="
+              sed -n '1,260p' "$f"
+            fi
+          done
+
       - name: Build debug APK
         working-directory: ${{ env.PROJECT_DIR }}
         run: ./gradlew --no-daemon --stacktrace assembleDebug
