@@ -79,6 +79,25 @@ jobs:
               s = s.replace(old_call, new_call, 1)
               p.write_text(s)
           print("Applied GuestPackageInstaller process-stop fix.")
+
+          # Android may return PackageInfo without applicationInfo for split APK archives.
+          # Do not reject valid split APKs: use the package name from PackageInfo and
+          # derive a split name from the installed split filename when needed.
+          old = """        val appInfo = info.applicationInfo ?: return null
+          val packageName = info.packageName ?: appInfo.packageName ?: return null
+          val label = runCatching { appInfo.loadLabel(pm)?.toString() }.getOrNull()?.takeIf { it.isNotBlank() } ?: packageName"""
+          new = """        val appInfo = info.applicationInfo
+          val packageName = info.packageName ?: appInfo?.packageName ?: return null
+          val label = appInfo?.let { runCatching { it.loadLabel(pm)?.toString() }.getOrNull() }
+              ?.takeIf { it.isNotBlank() } ?: packageName"""
+          if old in s:
+              s = s.replace(old, new, 1)
+              p.write_text(s)
+              print("Applied split-APK metadata compatibility fix.")
+          elif new in s:
+              print("Split-APK metadata compatibility fix already present.")
+          else:
+              raise SystemExit("Could not locate APK metadata parsing block; refusing unsafe patch")
           PY
 
       - name: Inspect game add and launch implementation
